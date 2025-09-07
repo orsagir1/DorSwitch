@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Request - DorSwitch</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .header { text-align: center; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        button { background: #3498db; color: white; padding: 12px 24px; border: none; border-radius: 4px; cursor: pointer; margin: 5px; }
+        button:hover { background: #2980b9; }
+        .back-btn { background: #95a5a6; }
+        .back-btn:hover { background: #7f8c8d; }
+        .success { color: green; padding: 10px; background: #d4edda; border-radius: 4px; margin: 10px 0; }
+        .error { color: red; padding: 10px; background: #f8d7da; border-radius: 4px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>📝 New Request</h2>
+            <a href="/" class="back-btn" style="text-decoration: none; color: white; padding: 8px 16px; border-radius: 4px;">← Back to Home</a>
+        </div>
+
+        <form id="requestForm">
+            <div class="form-group">
+                <label>First Name:</label>
+                <input type="text" id="firstName" required>
+            </div>
+
+            <div class="form-group">
+                <label>Last Name:</label>
+                <input type="text" id="lastName" required>
+            </div>
+
+            <div class="form-group">
+                <label>Street:</label>
+                <input type="text" id="street" required>
+            </div>
+
+            <div class="form-group">
+                <label>Home Number:</label>
+                <input type="text" id="homeNumber" required>
+            </div>
+
+            <div class="form-group">
+                <label>City:</label>
+                <input type="text" id="city" required>
+            </div>
+
+            <div class="form-group">
+                <label>Email:</label>
+                <input type="email" id="email" required>
+            </div>
+
+            <div class="form-group">
+                <label>Phone Number:</label>
+                <input type="tel" id="phoneNumber" required>
+            </div>
+
+            <div class="form-group">
+                <label>Meter Number:</label>
+                <input type="number" id="meterNo" required>
+            </div>
+
+            <div class="form-group">
+                <label>Connection Number:</label>
+                <input type="number" id="connectionNumber" required>
+            </div>
+
+            <button type="submit">Submit Request</button>
+        </form>
+
+        <div id="message"></div>
+    </div>
+
+    <script>
+        let partner = null;
+
+        window.onload = async function() {
+            // Check if logged in
+            const partnerData = localStorage.getItem('partner');
+            if (!partnerData) {
+                alert('Please login first');
+                window.location.href = '/';
+                return;
+            }
+            partner = JSON.parse(partnerData);
+        };
+
+        document.getElementById('requestForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = {
+                partnerID: partner.PartnerID,
+                firstName: document.getElementById('firstName').value,
+                lastName: document.getElementById('lastName').value,
+                street: document.getElementById('street').value,
+                homeNumber: document.getElementById('homeNumber').value,
+                city: document.getElementById('city').value,
+                email: document.getElementById('email').value,
+                phoneNumber: document.getElementById('phoneNumber').value,
+                meterNo: parseInt(document.getElementById('meterNo').value),
+                connectionNumber: parseInt(document.getElementById('connectionNumber').value)
+            };
+
+            try {
+                const response = await fetch('/api/client-requests', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                const result = await response.json();
+                const messageDiv = document.getElementById('message');
+
+                if (response.ok) {
+                    messageDiv.innerHTML = `<div class="success">Client and request created successfully!<br>Request ID: ${result.RequestID}<br>Customer ID: ${result.CustomerID}</div>`;
+                    document.getElementById('requestForm').reset();
+                } else {
+                    messageDiv.innerHTML = `<div class="error">Error: ${result.error}</div>`;
+                }
+            } catch (error) {
+                document.getElementById('message').innerHTML = `<div class="error">Failed to submit request: ${error.message}</div>`;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - DorSwitch</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .header { text-align: center; margin-bottom: 30px; }
+        .report-section { margin-bottom: 40px; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
+        .form-group { margin-bottom: 15px; display: inline-block; margin-right: 20px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        button { background: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; margin: 5px; }
+        button:hover { background: #2980b9; }
+        .back-btn { background: #95a5a6; }
+        .back-btn:hover { background: #7f8c8d; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .no-results { text-align: center; color: #666; padding: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>📊 Reports</h2>
+            <a href="/" class="back-btn" style="text-decoration: none; color: white; padding: 8px 16px; border-radius: 4px;">← Back to Home</a>
+        </div>
+
+        <!-- Request Status Report -->
+        <div class="report-section">
+            <h3>A. Request Status Report</h3>
+            <div class="form-group">
+                <label>Meter Number:</label>
+                <input type="number" id="meterNo">
+            </div>
+            <div class="form-group">
+                <label>Connection Number:</label>
+                <input type="number" id="connectionNumber">
+            </div>
+            <button onclick="searchRequests()">Search Requests</button>
+            
+            <div id="requestResults"></div>
+        </div>
+
+        <!-- Client Status Report -->
+        <div class="report-section">
+            <h3>B. Client Status Report</h3>
+            <div class="form-group">
+                <label>From Date:</label>
+                <input type="date" id="dateFrom">
+            </div>
+            <div class="form-group">
+                <label>To Date:</label>
+                <input type="date" id="dateTo">
+            </div>
+            <div class="form-group">
+                <label>Status:</label>
+                <select id="statusFilter">
+                    <option value="">All Statuses</option>
+                </select>
+            </div>
+            <button onclick="generateClientReport()">Generate Report</button>
+            
+            <div id="clientResults"></div>
+        </div>
+    </div>
+
+    <script>
+        window.onload = async function() {
+            // Check if logged in
+            if (!localStorage.getItem('partner')) {
+                alert('Please login first');
+                window.location.href = '/';
+                return;
+            }
+
+            // Load statuses for filter
+            try {
+                const response = await fetch('/api/statuses');
+                const statuses = await response.json();
+                const select = document.getElementById('statusFilter');
+                
+                statuses.forEach(status => {
+                    const option = document.createElement('option');
+                    option.value = status.StatusName;
+                    option.textContent = status.StatusName;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Failed to load statuses:', error);
+            }
+        };
+
+        async function searchRequests() {
+            const meterNo = document.getElementById('meterNo').value;
+            const connectionNumber = document.getElementById('connectionNumber').value;
+            
+            if (!meterNo && !connectionNumber) {
+                alert('Please enter either Meter Number or Connection Number');
+                return;
+            }
+
+            try {
+                const params = new URLSearchParams();
+                if (meterNo) params.append('meterNo', meterNo);
+                if (connectionNumber) params.append('connectionNumber', connectionNumber);
+
+                const response = await fetch(`/api/requests/search?${params}`);
+                const requests = await response.json();
+                
+                displayRequestResults(requests);
+            } catch (error) {
+                document.getElementById('requestResults').innerHTML = `<div class="no-results">Error: ${error.message}</div>`;
+            }
+        }
+
+        function displayRequestResults(requests) {
+            const resultsDiv = document.getElementById('requestResults');
+            
+            if (requests.length === 0) {
+                resultsDiv.innerHTML = '<div class="no-results">No requests found</div>';
+                return;
+            }
+
+            let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Meter No</th>
+                            <th>Connection Number</th>
+                            <th>Request Date</th>
+                            <th>Status Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            requests.forEach(request => {
+                html += `
+                    <tr>
+                        <td>${request.MeterNo}</td>
+                        <td>${request.ConnectionNumber}</td>
+                        <td>${new Date(request.RequestDate).toLocaleDateString()}</td>
+                        <td>${request.StatusName}</td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            resultsDiv.innerHTML = html;
+        }
+
+        async function generateClientReport() {
+            const dateFrom = document.getElementById('dateFrom').value;
+            const dateTo = document.getElementById('dateTo').value;
+            const statusName = document.getElementById('statusFilter').value;
+
+            if (!dateFrom || !dateTo) {
+                alert('Please select both From and To dates');
+                return;
+            }
+
+            try {
+                const params = new URLSearchParams({
+                    dateFrom,
+                    dateTo
+                });
+                if (statusName) params.append('statusName', statusName);
+
+                const response = await fetch(`/api/reports/client-status?${params}`);
+                const report = await response.json();
+                
+                displayClientResults(report);
+            } catch (error) {
+                document.getElementById('clientResults').innerHTML = `<div class="no-results">Error: ${error.message}</div>`;
+            }
+        }
+
+        function displayClientResults(report) {
+            const resultsDiv = document.getElementById('clientResults');
+            
+            if (report.length === 0) {
+                resultsDiv.innerHTML = '<div class="no-results">No data found for the selected criteria</div>';
+                return;
+            }
+
+            let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Connection Number</th>
+                            <th>Customer ID</th>
+                            <th>Request Date</th>
+                            <th>Private Name</th>
+                            <th>Family Name</th>
+                            <th>Phone Number</th>
+                            <th>Email Address</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            report.forEach(row => {
+                html += `
+                    <tr>
+                        <td>${row.ConnectionNumber}</td>
+                        <td>${row.CustomerID}</td>
+                        <td>${new Date(row.RequestDate).toLocaleDateString()}</td>
+                        <td>${row.PrivateName}</td>
+                        <td>${row.FamilyName}</td>
+                        <td>${row.PhoneNumber}</td>
+                        <td>${row.EmailAddress}</td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            resultsDiv.innerHTML = html;
+        }
+    </script>
+</body>
+</html>

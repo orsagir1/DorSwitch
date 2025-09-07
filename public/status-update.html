@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Status Update - DorSwitch</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .header { text-align: center; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        button { background: #3498db; color: white; padding: 12px 24px; border: none; border-radius: 4px; cursor: pointer; margin: 5px; }
+        button:hover { background: #2980b9; }
+        .back-btn { background: #95a5a6; }
+        .back-btn:hover { background: #7f8c8d; }
+        .update-btn { background: #27ae60; }
+        .update-btn:hover { background: #229954; }
+        .info-section { background: #ecf0f1; padding: 20px; border-radius: 5px; margin: 20px 0; }
+        .success { color: green; padding: 10px; background: #d4edda; border-radius: 4px; margin: 10px 0; }
+        .error { color: red; padding: 10px; background: #f8d7da; border-radius: 4px; margin: 10px 0; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>🔄 Request Status Update</h2>
+            <a href="/" class="back-btn" style="text-decoration: none; color: white; padding: 8px 16px; border-radius: 4px;">← Back to Home</a>
+        </div>
+
+        <!-- Search Section -->
+        <div class="form-group">
+            <label>Request ID:</label>
+            <input type="number" id="requestID" placeholder="Enter Request ID">
+        </div>
+        <button onclick="loadRequest()">Load Request</button>
+
+        <!-- Request Info Section -->
+        <div id="requestInfo" class="info-section hidden">
+            <h3>Current Request Information</h3>
+            <p><strong>Request ID:</strong> <span id="displayRequestID"></span></p>
+            <p><strong>Meter No:</strong> <span id="displayMeterNo"></span></p>
+            <p><strong>Current Status:</strong> <span id="displayStatus"></span></p>
+        </div>
+
+        <!-- Update Section -->
+        <div id="updateSection" class="hidden">
+            <div class="form-group">
+                <label>New Status:</label>
+                <select id="newStatusID">
+                    <option value="">Select New Status</option>
+                </select>
+            </div>
+            <button class="update-btn" onclick="updateStatus()">Update Status</button>
+        </div>
+
+        <div id="message"></div>
+    </div>
+
+    <script>
+        let currentRequest = null;
+        let statuses = [];
+
+        window.onload = async function() {
+            // Check if logged in
+            if (!localStorage.getItem('partner')) {
+                alert('Please login first');
+                window.location.href = '/';
+                return;
+            }
+
+            // Load all statuses
+            try {
+                const response = await fetch('/api/statuses');
+                statuses = await response.json();
+                const select = document.getElementById('newStatusID');
+                
+                statuses.forEach(status => {
+                    const option = document.createElement('option');
+                    option.value = status.StatusID;
+                    option.textContent = status.StatusName;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Failed to load statuses:', error);
+            }
+        };
+
+        async function loadRequest() {
+            const requestID = document.getElementById('requestID').value;
+            if (!requestID) {
+                alert('Please enter Request ID');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/requests/${requestID}`);
+                
+                if (!response.ok) {
+                    throw new Error('Request not found');
+                }
+
+                currentRequest = await response.json();
+                
+                // Display request info
+                document.getElementById('displayRequestID').textContent = currentRequest.RequestID;
+                document.getElementById('displayMeterNo').textContent = currentRequest.MeterNo;
+                document.getElementById('displayStatus').textContent = currentRequest.StatusName;
+                
+                // Show sections
+                document.getElementById('requestInfo').classList.remove('hidden');
+                document.getElementById('updateSection').classList.remove('hidden');
+                
+                // Clear any previous messages
+                document.getElementById('message').innerHTML = '';
+                
+            } catch (error) {
+                document.getElementById('message').innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                document.getElementById('requestInfo').classList.add('hidden');
+                document.getElementById('updateSection').classList.add('hidden');
+            }
+        }
+
+        async function updateStatus() {
+            const newStatusID = document.getElementById('newStatusID').value;
+            
+            if (!newStatusID) {
+                alert('Please select a new status');
+                return;
+            }
+
+            if (!currentRequest) {
+                alert('Please load a request first');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/requests/${currentRequest.RequestID}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ statusID: parseInt(newStatusID) })
+                });
+
+                const result = await response.json();
+                const messageDiv = document.getElementById('message');
+
+                if (response.ok) {
+                    messageDiv.innerHTML = `<div class="success">Status updated successfully!</div>`;
+                    
+                    // Update displayed status
+                    const newStatus = statuses.find(s => s.StatusID == newStatusID);
+                    document.getElementById('displayStatus').textContent = newStatus.StatusName;
+                    
+                    // Reset form
+                    document.getElementById('newStatusID').value = '';
+                } else {
+                    messageDiv.innerHTML = `<div class="error">Error: ${result.error}</div>`;
+                }
+            } catch (error) {
+                document.getElementById('message').innerHTML = `<div class="error">Failed to update status: ${error.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
